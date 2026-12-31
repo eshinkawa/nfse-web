@@ -67,6 +67,10 @@
       .row { flex-direction: column; align-items: stretch; }
       .client-item { flex-direction: column; align-items: flex-start; }
     }
+    .pagination { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; font-size: 0.82rem; color: #94a3b8; flex-wrap: wrap; }
+    .pagination-controls { display: flex; align-items: center; gap: 8px; }
+    .pagination-controls select { width: auto; min-height: 32px; padding: 4px 32px 4px 10px; font-size: 0.8rem; background-position: right 8px center; background-size: 14px; }
+    .pagination-controls button.inline { min-height: 32px; padding: 4px 10px; }
     .status-banner { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 0.84rem; line-height: 1.4; }
     .status-banner.ok { background: rgba(20, 83, 45, 0.45); border: 1px solid #22c55e; color: #bbf7d0; }
     .status-banner.warn { background: rgba(120, 53, 15, 0.45); border: 1px solid #f59e0b; color: #fde68a; }
@@ -149,12 +153,27 @@
           <button class="primary" id="consultarNotasBtn" style="margin-top: 0;">Consultar emitidas</button>
         </div>
       </div>
+      <div class="row" style="margin-top: 8px;">
+        <div>
+          <label for="filtroDataIni" style="margin-top: 0;">Data inicial (competência)</label>
+          <input id="filtroDataIni" type="date" />
+        </div>
+        <div>
+          <label for="filtroDataFim" style="margin-top: 0;">Data final (competência)</label>
+          <input id="filtroDataFim" type="date" />
+        </div>
+        <div style="flex: 0.6;">
+          <button class="secondary" id="limparFiltrosBtn" style="margin-top: 0;">Limpar filtros</button>
+        </div>
+      </div>
 
       <div id="notasResumo" class="summary hidden"></div>
 
       <div class="table-wrap" id="notasTabelaWrap">
         <div class="empty">Clique em "Consultar emitidas" para buscar as NFS-e no ADN.</div>
       </div>
+
+      <div id="notasPaginacao" class="pagination hidden"></div>
     </div>
 
     <div id="paneClientes" class="hidden">
@@ -238,8 +257,12 @@
     const ambInput = document.getElementById("ambiente");
     const checkDupInput = document.getElementById("checkDup");
     const filtroInput = document.getElementById("filtroNotas");
+    const filtroDataIniInput = document.getElementById("filtroDataIni");
+    const filtroDataFimInput = document.getElementById("filtroDataFim");
 
     let notasCache = { prod: null, notas: [], ultimoDps: 0 };
+    let paginaAtual = 1;
+    let itensPorPagina = 10;
 
     function isProd() {
       return ambInput.value === "prod";
@@ -499,7 +522,9 @@
 
     ambInput.onchange = () => {
       notasCache = { prod: null, notas: [], ultimoDps: 0 };
+      paginaAtual = 1;
       document.getElementById("notasResumo").classList.add("hidden");
+      document.getElementById("notasPaginacao").classList.add("hidden");
       document.getElementById("notasTabelaWrap").innerHTML =
         `<div class="empty">Ambiente alterado para <b>${isProd() ? "Produção" : "Homologação"}</b>. Clique em "Consultar emitidas".</div>`;
     };
@@ -518,6 +543,7 @@
           return null;
         }
         notasCache = { prod, notas: data.notas || [], ultimoDps: data.ultimoDps || 0 };
+        paginaAtual = 1;
         renderNotas();
         saida.textContent = JSON.stringify({
           ambiente: data.ambiente,
@@ -540,10 +566,26 @@
     function renderNotas() {
       const resumo = document.getElementById("notasResumo");
       const wrap = document.getElementById("notasTabelaWrap");
+      const pagEl = document.getElementById("notasPaginacao");
       const notas = notasCache.notas || [];
 
-      const ativas = notas.filter(n => !n.cancelada);
-      const canceladas = notas.length - ativas.length;
+      const termo = normalizarTexto(filtroInput.value);
+      const dataIni = filtroDataIniInput.value;
+      const dataFim = filtroDataFimInput.value;
+
+      const filtradas = notas.filter(n => {
+        if (termo) {
+          const hay = normalizarTexto([n.nNFSe, n.nDPS, n.competencia, n.tomadorNome, n.valor, n.chaveAcesso].join(" "));
+          if (!hay.includes(termo)) return false;
+        }
+        const comp = String(n.competencia || "").slice(0, 10);
+        if (dataIni && (!comp || comp < dataIni)) return false;
+        if (dataFim && (!comp || comp > dataFim)) return false;
+        return true;
+      });
+
+      const ativas = filtradas.filter(n => !n.cancelada);
+      const canceladas = filtradas.length - ativas.length;
       const somaAtivas = ativas.reduce((acc, n) => acc + Number(n.valor || 0), 0);
       const proxDps = (notasCache.ultimoDps || 0) + 1;
 
@@ -562,18 +604,21 @@
         showToast(`Nº DPS definido para ${proxDps}`, "sucesso");
       };
 
-      const termo = normalizarTexto(filtroInput.value);
-      const filtradas = !termo ? notas : notas.filter(n => {
-        const hay = normalizarTexto([n.nNFSe, n.nDPS, n.competencia, n.tomadorNome, n.valor, n.chaveAcesso].join(" "));
-        return hay.includes(termo);
-      });
-
       if (!filtradas.length) {
-        wrap.innerHTML = `<div class="empty">${notas.length ? "Nenhuma nota corresponde ao filtro." : "Nenhuma nota emitida encontrada."}</div>`;
+        wrap.innerHTML = `<div class="empty">${notas.length ? "Nenhuma nota corresponde aos filtros aplicados." : "Nenhuma nota emitida encontrada."}</div>`;
+        pagEl.classList.add("hidden");
+        pagEl.innerHTML = "";
         return;
       }
 
-      const rows = filtradas.map(n => {
+      const totalPaginas = Math.max(1, Math.ceil(filtradas.length / itensPorPagina));
+      if (paginaAtual > totalPaginas) paginaAtual = totalPaginas;
+      if (paginaAtual < 1) paginaAtual = 1;
+      const inicio = (paginaAtual - 1) * itensPorPagina;
+      const fim = Math.min(inicio + itensPorPagina, filtradas.length);
+      const paginaNotas = filtradas.slice(inicio, fim);
+
+      const rows = paginaNotas.map(n => {
         const chaveCurta = n.chaveAcesso ? `${n.chaveAcesso.slice(0, 10)}…${n.chaveAcesso.slice(-6)}` : "—";
         const badge = n.cancelada
           ? `<span class="badge cancel">Cancelada</span>`
@@ -621,11 +666,46 @@
           }
         };
       });
+
+      pagEl.classList.remove("hidden");
+      pagEl.innerHTML = `
+        <div>Mostrando <b>${inicio + 1}–${fim}</b> de <b>${filtradas.length}</b> nota(s)</div>
+        <div class="pagination-controls">
+          <select id="itensPorPaginaSel" title="Notas por página">
+            ${[10, 25, 50, 100].map(q => `<option value="${q}"${q === itensPorPagina ? " selected" : ""}>${q} / página</option>`).join("")}
+          </select>
+          <button class="secondary inline" id="pagAntBtn"${paginaAtual <= 1 ? " disabled" : ""}>Anterior</button>
+          <span>Pág. <b>${paginaAtual}</b> / ${totalPaginas}</span>
+          <button class="secondary inline" id="pagProxBtn"${paginaAtual >= totalPaginas ? " disabled" : ""}>Próxima</button>
+        </div>
+      `;
+      document.getElementById("itensPorPaginaSel").onchange = (e) => {
+        itensPorPagina = Number(e.target.value) || 10;
+        paginaAtual = 1;
+        renderNotas();
+      };
+      document.getElementById("pagAntBtn").onclick = () => {
+        if (paginaAtual > 1) { paginaAtual--; renderNotas(); }
+      };
+      document.getElementById("pagProxBtn").onclick = () => {
+        if (paginaAtual < totalPaginas) { paginaAtual++; renderNotas(); }
+      };
+    }
+
+    function aplicarFiltrosNotas() {
+      paginaAtual = 1;
+      if (notasCache.prod === isProd()) renderNotas();
     }
 
     document.getElementById("consultarNotasBtn").onclick = consultarNotas;
-    filtroInput.oninput = () => {
-      if (notasCache.prod === isProd()) renderNotas();
+    filtroInput.oninput = aplicarFiltrosNotas;
+    filtroDataIniInput.onchange = aplicarFiltrosNotas;
+    filtroDataFimInput.onchange = aplicarFiltrosNotas;
+    document.getElementById("limparFiltrosBtn").onclick = () => {
+      filtroInput.value = "";
+      filtroDataIniInput.value = "";
+      filtroDataFimInput.value = "";
+      aplicarFiltrosNotas();
     };
 
     function encontrarDuplicataConteudo(notas, { cliente, valor, competencia }) {
