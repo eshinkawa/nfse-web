@@ -1,0 +1,16 @@
+# Certificados digitais e chaves (NUNCA versionar)
+*.pfx
+*.p12
+*.pem
+*.key
+*.crt
+
+# Dados locais e segredos
+clientes.json
+.env
+.env.*
+!.env.example
+
+# Dependencias e SO
+node_modules/
+.DS_Store

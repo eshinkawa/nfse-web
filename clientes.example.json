@@ -1,0 +1,26 @@
+{
+  "acme": {
+    "xNome": "Acme Corp.",
+    "xLgr": "Main Street",
+    "nro": "100",
+    "xCpl": "Suite 200",
+    "xBairro": "Downtown",
+    "cEndPost": "94301",
+    "xCidade": "Palo Alto",
+    "xEstProvReg": "CA",
+    "cPais": "US",
+    "xDescServ": "Prestacao de servicos tecnicos em informatica para o exterior (Acme Corp.)."
+  },
+  "globex": {
+    "xNome": "Globex LLC",
+    "xLgr": "Market Street",
+    "nro": "500",
+    "xCpl": "Floor 10",
+    "xBairro": "N/A",
+    "cEndPost": "10001",
+    "xCidade": "New York",
+    "xEstProvReg": "NY",
+    "cPais": "US",
+    "xDescServ": "Prestacao de servicos tecnicos em informatica para o exterior (Globex LLC)."
+  }
+}

@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Emissor NFS-e (Exportação)</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; font-family: system-ui, sans-serif; }
+    body { background: #0f172a; color: #f8fafc; display: flex; justify-content: center; padding: 32px 16px; margin: 0; }
+    .card { background: #1e293b; padding: 28px; border-radius: 12px; width: 100%; max-width: 960px; box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
+    h1 { font-size: 1.25rem; margin: 0 0 16px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 18px; }
+    .tab { flex: 1; padding: 10px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #cbd5e1; cursor: pointer; font-weight: 600; transition: background .15s, border-color .15s; }
+    .tab.active { background: #22c55e; color: #052e16; border-color: #22c55e; }
+    label { display: block; font-size: 0.85rem; color: #cbd5e1; margin: 12px 0 6px; }
+    select, input, textarea, button { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #fff; font-size: 0.95rem; }
+    select, input:not([type="checkbox"]), button:not(.inline) { min-height: 42px; }
+    select { padding-right: 32px; }
+    textarea { min-height: 180px; font-family: monospace; font-size: 0.85rem; line-height: 1.45; }
+    button.primary { margin-top: 18px; background: #22c55e; color: #052e16; font-weight: 700; border: none; cursor: pointer; }
+    button.secondary { background: #334155; color: #f8fafc; font-weight: 600; border: none; cursor: pointer; }
+    button.inline { width: auto; padding: 5px 10px; font-size: 0.78rem; line-height: 1.2; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .row { display: flex; gap: 12px; align-items: end; }
+    .row > div { flex: 1; min-width: 0; }
+    .check-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 0.85rem; color: #cbd5e1; cursor: pointer; }
+    .check-row input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: #22c55e; flex-shrink: 0; }
+    .hidden { display: none; }
+    pre { background: #020617; padding: 12px; border-radius: 8px; font-size: 0.8rem; overflow-x: auto; margin-top: 16px; white-space: pre-wrap; color: #38bdf8; max-height: 260px; overflow-y: auto; }
+    .info { font-size: 0.8rem; color: #94a3b8; margin-top: 6px; }
+    .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-top: 14px; }
+    .stat { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 10px 12px; }
+    .stat .k { font-size: 0.75rem; color: #94a3b8; }
+    .stat .v { font-size: 1rem; font-weight: 700; margin-top: 2px; color: #f8fafc; }
+    .table-wrap { margin-top: 12px; overflow-x: auto; border: 1px solid #334155; border-radius: 8px; background: #0f172a; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th, td { padding: 9px 10px; text-align: left; border-bottom: 1px solid #1e293b; white-space: nowrap; vertical-align: middle; }
+    td.tomador { max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
+    td.chave-cell { display: flex; align-items: center; gap: 8px; }
+    th { background: #020617; color: #94a3b8; font-weight: 600; position: sticky; top: 0; }
+    tr:last-child td { border-bottom: none; }
+    tr.cancelada td { opacity: 0.55; text-decoration: line-through; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; }
+    .badge.ok { background: #14532d; color: #86efac; }
+    .badge.cancel { background: #7f1d1d; color: #fca5a5; }
+    .chave { font-family: monospace; font-size: 0.75rem; color: #94a3b8; }
+    .empty { padding: 20px; text-align: center; color: #94a3b8; font-size: 0.85rem; }
+    .client-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px; border-bottom: 1px solid #1e293b; }
+    .client-item:last-child { border-bottom: none; }
+    .client-meta { min-width: 0; }
+    .client-meta .name { font-weight: 600; font-size: 0.92rem; color: #f8fafc; }
+    .client-meta .sub { font-size: 0.78rem; color: #94a3b8; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .client-actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .form-section { margin-top: 16px; padding: 16px; border: 1px solid #334155; border-radius: 8px; background: #0f172a; }
+    .form-section h2 { font-size: 0.95rem; margin: 0 0 6px; color: #f8fafc; }
+    @media (max-width: 640px) {
+      .card { padding: 18px; }
+      .row { flex-direction: column; align-items: stretch; }
+      .client-item { flex-direction: column; align-items: flex-start; }
+    }
+    #toasts { position: fixed; bottom: 16px; right: 16px; display: flex; flex-direction: column-reverse; gap: 8px; z-index: 1000; max-width: min(90vw, 380px); }
+    .toast { padding: 12px 14px; border-radius: 8px; font-size: 0.85rem; color: #fff; box-shadow: 0 6px 20px rgba(0,0,0,0.5); opacity: 0; transform: translateY(10px); transition: opacity .3s, transform .3s; word-break: break-word; }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.erro { background: #7f1d1d; border: 1px solid #ef4444; }
+    .toast.aviso { background: #78350f; border: 1px solid #f59e0b; }
+    .toast.sucesso { background: #14532d; border: 1px solid #22c55e; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Emissor NFS-e (Exportação)</h1>
+
+    <div class="tabs">
+      <button class="tab" id="tabSingle">Individual</button>
+      <button class="tab active" id="tabBatch">Lote</button>
+      <button class="tab" id="tabNotas">Emitidas</button>
+      <button class="tab" id="tabClientes">Clientes</button>
+    </div>
+
+    <div class="row">
+      <div>
+        <label for="numeroDps">Nº DPS Inicial</label>
+        <input id="numeroDps" type="number" value="1" />
+      </div>
+      <div>
+        <label for="ambiente">Ambiente</label>
+        <select id="ambiente">
+          <option value="homolog">Homologação (Teste)</option>
+          <option value="prod">Produção (Real)</option>
+        </select>
+      </div>
+    </div>
+
+    <label class="check-row" for="checkDup">
+      <input id="checkDup" type="checkbox" checked />
+      Verificar notas já emitidas (ADN + Sefin) antes de emitir para evitar duplicatas
+    </label>
+
+    <div id="paneSingle" class="hidden">
+      <label for="cliente">Cliente</label>
+      <select id="cliente"></select>
+      <div class="row">
+        <div>
+          <label for="valor">Valor (R$)</label>
+          <input id="valor" type="number" step="0.01" placeholder="1000.00" />
+        </div>
+        <div>
+          <label for="data">Competência</label>
+          <input id="data" type="date" />
+        </div>
+      </div>
+      <div class="row" style="margin-top: 18px;">
+        <div><button class="secondary" id="verificarDpsBtn">Verificar Nº DPS</button></div>
+        <div style="flex: 2;"><button class="primary" id="emitirBtn" style="margin-top: 0;">Emitir NFS-e</button></div>
+      </div>
+    </div>
+
+    <div id="paneBatch">
+      <label for="batchInput">Uma nota por linha: cliente, valor, data (YYYY-MM-DD)</label>
+      <textarea id="batchInput" placeholder="acme, 5000.00, 2026-12-31&#10;globex, 3500.00, 2026-12-31"></textarea>
+      <div class="info" id="clientesValidosInfo">Clientes válidos: carregando... O Nº DPS incrementa apenas nas notas enviadas.</div>
+      <button class="primary" id="emitirLoteBtn">Emitir Lote</button>
+    </div>
+
+    <div id="paneNotas" class="hidden">
+      <div class="row" style="margin-top: 12px;">
+        <div style="flex: 2;">
+          <label for="filtroNotas" style="margin-top: 0;">Filtrar (cliente, competência, DPS, valor)</label>
+          <input id="filtroNotas" type="text" placeholder="Ex: Acme, 2026-12, 5000" />
+        </div>
+        <div>
+          <button class="primary" id="consultarNotasBtn" style="margin-top: 0;">Consultar emitidas</button>
+        </div>
+      </div>
+
+      <div id="notasResumo" class="summary hidden"></div>
+
+      <div class="table-wrap" id="notasTabelaWrap">
+        <div class="empty">Clique em "Consultar emitidas" para buscar as NFS-e no ADN.</div>
+      </div>
+    </div>
+
+    <div id="paneClientes" class="hidden">
+      <div class="table-wrap" id="clientesListaWrap" style="margin-top: 14px;">
+        <div class="empty">Carregando clientes...</div>
+      </div>
+
+      <div class="form-section">
+        <h2 id="clienteFormTitle">Adicionar cliente</h2>
+        <div class="row">
+          <div>
+            <label for="cliId">ID (usado no lote)</label>
+            <input id="cliId" type="text" placeholder="ex: acme" />
+          </div>
+          <div style="flex: 2;">
+            <label for="cliNome">Nome / Razão Social</label>
+            <input id="cliNome" type="text" placeholder="ex: Acme Corp." />
+          </div>
+        </div>
+        <div class="row">
+          <div style="flex: 2;">
+            <label for="cliLgr">Logradouro</label>
+            <input id="cliLgr" type="text" placeholder="ex: Main Street" />
+          </div>
+          <div>
+            <label for="cliNro">Número</label>
+            <input id="cliNro" type="text" placeholder="ex: 100" />
+          </div>
+          <div>
+            <label for="cliCpl">Complemento</label>
+            <input id="cliCpl" type="text" placeholder="Suite 200" />
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label for="cliBairro">Bairro</label>
+            <input id="cliBairro" type="text" placeholder="Downtown ou N/A" />
+          </div>
+          <div>
+            <label for="cliCep">Código Postal / ZIP</label>
+            <input id="cliCep" type="text" placeholder="94301" />
+          </div>
+          <div>
+            <label for="cliCidade">Cidade</label>
+            <input id="cliCidade" type="text" placeholder="Palo Alto" />
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label for="cliEstado">Estado / Província</label>
+            <input id="cliEstado" type="text" placeholder="CA" />
+          </div>
+          <div>
+            <label for="cliPais">País (ISO 2)</label>
+            <input id="cliPais" type="text" maxlength="2" value="US" placeholder="US" />
+          </div>
+        </div>
+        <label for="cliDesc">Descrição do Serviço</label>
+        <textarea id="cliDesc" style="min-height: 76px; font-family: system-ui, sans-serif;" placeholder="Prestacao de servicos tecnicos em informatica para o exterior..."></textarea>
+        <div class="row" style="margin-top: 14px;">
+          <div><button class="secondary hidden" id="cliCancelarBtn">Cancelar edição</button></div>
+          <div style="flex: 2;"><button class="primary" id="cliSalvarBtn" style="margin-top: 0;">Salvar cliente</button></div>
+        </div>
+      </div>
+    </div>
+
+    <pre id="saida">Pronto para emitir.</pre>
+  </div>
+
+  <div id="toasts"></div>
+
+  <script>
+    const CLIENTE_NOMES = {};
+    let clientesMap = {};
+    let editingClienteId = null;
+
+    const dataInput = document.getElementById("data");
+    dataInput.value = new Date().toISOString().split("T")[0];
+    const saida = document.getElementById("saida");
+    const numInput = document.getElementById("numeroDps");
+    const ambInput = document.getElementById("ambiente");
+    const checkDupInput = document.getElementById("checkDup");
+    const filtroInput = document.getElementById("filtroNotas");
+
+    let notasCache = { prod: null, notas: [], ultimoDps: 0 };
+
+    function isProd() {
+      return ambInput.value === "prod";
+    }
+
+    function showToast(msg, tipo = "erro") {
+      const cont = document.getElementById("toasts");
+      const el = document.createElement("div");
+      el.className = "toast " + tipo;
+      el.textContent = msg;
+      cont.appendChild(el);
+      requestAnimationFrame(() => el.classList.add("show"));
+      setTimeout(() => {
+        el.classList.remove("show");
+        setTimeout(() => el.remove(), 300);
+      }, 5000);
+    }
+
+    function erroDaResposta(r) {
+      if (r.erro) return r.erro;
+      const errs = r.data && r.data.erros;
+      if (Array.isArray(errs) && errs.length) {
+        return errs.map(e => ((e.Codigo || "") + " " + (e.Descricao || "")).trim()).join(" | ");
+      }
+      if (r.httpStatus && r.httpStatus !== 200 && r.httpStatus !== 201) return "HTTP " + r.httpStatus;
+      return null;
+    }
+
+    function normalizarTexto(s) {
+      return String(s || "").trim().toLowerCase().replace(/\s+/g, " ");
+    }
+
+    function formatBRL(v) {
+      const n = Number(v || 0);
+      return n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function escapeHtml(s) {
+      return String(s || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function aplicarClientes(data) {
+      if (!data || typeof data !== "object") return;
+      clientesMap = data;
+      for (const k of Object.keys(CLIENTE_NOMES)) delete CLIENTE_NOMES[k];
+      for (const [k, v] of Object.entries(data)) {
+        if (v && v.xNome) CLIENTE_NOMES[k] = v.xNome;
+      }
+
+      const sel = document.getElementById("cliente");
+      const prev = sel.value;
+      const entries = Object.entries(data);
+      sel.innerHTML = entries.map(([id, c]) => {
+        const loc = [c.xCidade, c.xEstProvReg, c.cPais && c.cPais !== "US" ? c.cPais : ""].filter(Boolean).join(", ");
+        return `<option value="${escapeHtml(id)}">${escapeHtml(c.xNome)}${loc ? ` (${escapeHtml(loc)})` : ""}</option>`;
+      }).join("");
+      if (data[prev]) sel.value = prev;
+
+      const info = document.getElementById("clientesValidosInfo");
+      if (info) {
+        const ids = entries.map(([id]) => `<b>${escapeHtml(id)}</b>`).join(", ");
+        info.innerHTML = `Clientes válidos: ${ids || "<i>nenhum</i>"}. O Nº DPS incrementa apenas nas notas enviadas.`;
+      }
+
+      renderClientes();
+    }
+
+    function carregarClientes() {
+      return fetch("/api/clientes")
+        .then(r => r.ok ? r.json() : null)
+        .then(data => { if (data) aplicarClientes(data); })
+        .catch(() => {});
+    }
+
+    function limparFormCliente() {
+      editingClienteId = null;
+      document.getElementById("clienteFormTitle").textContent = "Adicionar cliente";
+      const idEl = document.getElementById("cliId");
+      idEl.value = "";
+      idEl.disabled = false;
+      document.getElementById("cliNome").value = "";
+      document.getElementById("cliLgr").value = "";
+      document.getElementById("cliNro").value = "";
+      document.getElementById("cliCpl").value = "";
+      document.getElementById("cliBairro").value = "";
+      document.getElementById("cliCep").value = "";
+      document.getElementById("cliCidade").value = "";
+      document.getElementById("cliEstado").value = "";
+      document.getElementById("cliPais").value = "US";
+      document.getElementById("cliDesc").value = "";
+      document.getElementById("cliCancelarBtn").classList.add("hidden");
+    }
+
+    function editarCliente(id) {
+      const c = clientesMap[id];
+      if (!c) return;
+      editingClienteId = id;
+      document.getElementById("clienteFormTitle").textContent = `Editar cliente: ${id}`;
+      const idEl = document.getElementById("cliId");
+      idEl.value = id;
+      idEl.disabled = true;
+      document.getElementById("cliNome").value = c.xNome || "";
+      document.getElementById("cliLgr").value = c.xLgr || "";
+      document.getElementById("cliNro").value = c.nro || "";
+      document.getElementById("cliCpl").value = c.xCpl || "";
+      document.getElementById("cliBairro").value = c.xBairro || "";
+      document.getElementById("cliCep").value = c.cEndPost || "";
+      document.getElementById("cliCidade").value = c.xCidade || "";
+      document.getElementById("cliEstado").value = c.xEstProvReg || "";
+      document.getElementById("cliPais").value = c.cPais || "US";
+      document.getElementById("cliDesc").value = c.xDescServ || "";
+      document.getElementById("cliCancelarBtn").classList.remove("hidden");
+      document.getElementById("cliNome").focus();
+    }
+
+    function renderClientes() {
+      const wrap = document.getElementById("clientesListaWrap");
+      if (!wrap) return;
+      const entries = Object.entries(clientesMap);
+      if (!entries.length) {
+        wrap.innerHTML = `<div class="empty">Nenhum cliente cadastrado.</div>`;
+        return;
+      }
+      wrap.innerHTML = entries.map(([id, c]) => {
+        const end = [c.xLgr, c.nro, c.xCpl, c.xCidade, c.xEstProvReg, c.cPais || "US"].filter(Boolean).join(", ");
+        return `
+          <div class="client-item">
+            <div class="client-meta">
+              <div class="name"><code>${escapeHtml(id)}</code> — ${escapeHtml(c.xNome)}</div>
+              <div class="sub">${escapeHtml(end)}</div>
+            </div>
+            <div class="client-actions">
+              <button class="secondary inline" data-edit="${escapeHtml(id)}">Editar</button>
+              <button class="secondary inline" data-del="${escapeHtml(id)}" style="color:#fca5a5;">Excluir</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      wrap.querySelectorAll("button[data-edit]").forEach(btn => {
+        btn.onclick = () => editarCliente(btn.dataset.edit);
+      });
+      wrap.querySelectorAll("button[data-del]").forEach(btn => {
+        btn.onclick = async () => {
+          const id = btn.dataset.del;
+          if (!confirm(`Excluir o cliente "${id}" (${clientesMap[id]?.xNome || ""})?`)) return;
+          try {
+            const res = await fetch(`/api/clientes/${encodeURIComponent(id)}`, { method: "DELETE" });
+            const data = await res.json();
+            if (!res.ok || data.erro) {
+              showToast(data.erro || `Erro HTTP ${res.status}`, "erro");
+              return;
+            }
+            if (editingClienteId === id) limparFormCliente();
+            aplicarClientes(data.clientes);
+            showToast(`Cliente '${id}' excluído`, "sucesso");
+          } catch (e) {
+            showToast("Falha ao excluir cliente: " + e.message, "erro");
+          }
+        };
+      });
+    }
+
+    document.getElementById("cliCancelarBtn").onclick = limparFormCliente;
+
+    document.getElementById("cliSalvarBtn").onclick = async () => {
+      const payload = {
+        id: document.getElementById("cliId").value.trim(),
+        xNome: document.getElementById("cliNome").value.trim(),
+        xLgr: document.getElementById("cliLgr").value.trim(),
+        nro: document.getElementById("cliNro").value.trim(),
+        xCpl: document.getElementById("cliCpl").value.trim(),
+        xBairro: document.getElementById("cliBairro").value.trim(),
+        cEndPost: document.getElementById("cliCep").value.trim(),
+        xCidade: document.getElementById("cliCidade").value.trim(),
+        xEstProvReg: document.getElementById("cliEstado").value.trim(),
+        cPais: document.getElementById("cliPais").value.trim().toUpperCase() || "US",
+        xDescServ: document.getElementById("cliDesc").value.trim()
+      };
+
+      const isEdit = Boolean(editingClienteId);
+      const url = isEdit ? `/api/clientes/${encodeURIComponent(editingClienteId)}` : "/api/clientes";
+      const method = isEdit ? "PUT" : "POST";
+
+      try {
+        const res = await fetch(url, {
+          method,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok || data.erro) {
+          showToast(data.erro || `Erro HTTP ${res.status}`, "erro");
+          return;
+        }
+        aplicarClientes(data.clientes);
+        limparFormCliente();
+        showToast(isEdit ? `Cliente '${data.id}' atualizado ✓` : `Cliente '${data.id}' adicionado ✓`, "sucesso");
+      } catch (e) {
+        showToast("Falha ao salvar cliente: " + e.message, "erro");
+      }
+    };
+
+    carregarClientes();
+
+    function setActiveTab(tabId, paneId) {
+      for (const id of ["tabSingle", "tabBatch", "tabNotas", "tabClientes"]) {
+        document.getElementById(id).classList.toggle("active", id === tabId);
+      }
+      for (const id of ["paneSingle", "paneBatch", "paneNotas", "paneClientes"]) {
+        document.getElementById(id).classList.toggle("hidden", id !== paneId);
+      }
+    }
+
+    document.getElementById("tabSingle").onclick = () => setActiveTab("tabSingle", "paneSingle");
+    document.getElementById("tabBatch").onclick = () => setActiveTab("tabBatch", "paneBatch");
+    document.getElementById("tabNotas").onclick = () => setActiveTab("tabNotas", "paneNotas");
+    document.getElementById("tabClientes").onclick = () => setActiveTab("tabClientes", "paneClientes");
+
+    ambInput.onchange = () => {
+      notasCache = { prod: null, notas: [], ultimoDps: 0 };
+      document.getElementById("notasResumo").classList.add("hidden");
+      document.getElementById("notasTabelaWrap").innerHTML =
+        `<div class="empty">Ambiente alterado para <b>${isProd() ? "Produção" : "Homologação"}</b>. Clique em "Consultar emitidas".</div>`;
+    };
+
+    async function consultarNotas() {
+      const prod = isProd();
+      const btn = document.getElementById("consultarNotasBtn");
+      btn.disabled = true;
+      saida.textContent = `Consultando notas emitidas no ADN (${prod ? "Produção" : "Homologação"})...`;
+      try {
+        const res = await fetch(`/api/notas?prod=${prod}`);
+        const data = await res.json();
+        if (!res.ok || data.erro) {
+          saida.textContent = JSON.stringify(data, null, 2);
+          showToast("Erro ao consultar notas emitidas: " + (typeof data.erro === "string" ? data.erro : `HTTP ${res.status}`), "erro");
+          return null;
+        }
+        notasCache = { prod, notas: data.notas || [], ultimoDps: data.ultimoDps || 0 };
+        renderNotas();
+        saida.textContent = JSON.stringify({
+          ambiente: data.ambiente,
+          total: data.total,
+          ultimoDps: data.ultimoDps,
+          paginasConsultadas: data.paginasConsultadas,
+          avisos: data.avisos
+        }, null, 2);
+        showToast(`${data.total} nota(s) encontrada(s) em ${prod ? "Produção" : "Homologação"}`, "sucesso");
+        return notasCache;
+      } catch (e) {
+        saida.textContent = "Falha ao consultar notas: " + e.message;
+        showToast("Falha de conexão ao consultar ADN: " + e.message, "erro");
+        return null;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function renderNotas() {
+      const resumo = document.getElementById("notasResumo");
+      const wrap = document.getElementById("notasTabelaWrap");
+      const notas = notasCache.notas || [];
+
+      const ativas = notas.filter(n => !n.cancelada);
+      const canceladas = notas.length - ativas.length;
+      const somaAtivas = ativas.reduce((acc, n) => acc + Number(n.valor || 0), 0);
+      const proxDps = (notasCache.ultimoDps || 0) + 1;
+
+      resumo.classList.remove("hidden");
+      resumo.innerHTML = `
+        <div class="stat"><div class="k">Total (ativas / cancel.)</div><div class="v">${ativas.length} / ${canceladas}</div></div>
+        <div class="stat"><div class="k">Valor ativo</div><div class="v">R$ ${formatBRL(somaAtivas)}</div></div>
+        <div class="stat"><div class="k">Último DPS</div><div class="v">${notasCache.ultimoDps || "—"}</div></div>
+        <div class="stat" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <div><div class="k">Próximo DPS</div><div class="v">${proxDps}</div></div>
+          <button class="secondary inline" id="usarProxDpsBtn">Usar</button>
+        </div>
+      `;
+      document.getElementById("usarProxDpsBtn").onclick = () => {
+        numInput.value = proxDps;
+        showToast(`Nº DPS definido para ${proxDps}`, "sucesso");
+      };
+
+      const termo = normalizarTexto(filtroInput.value);
+      const filtradas = !termo ? notas : notas.filter(n => {
+        const hay = normalizarTexto([n.nNFSe, n.nDPS, n.competencia, n.tomadorNome, n.valor, n.chaveAcesso].join(" "));
+        return hay.includes(termo);
+      });
+
+      if (!filtradas.length) {
+        wrap.innerHTML = `<div class="empty">${notas.length ? "Nenhuma nota corresponde ao filtro." : "Nenhuma nota emitida encontrada."}</div>`;
+        return;
+      }
+
+      const rows = filtradas.map(n => {
+        const chaveCurta = n.chaveAcesso ? `${n.chaveAcesso.slice(0, 10)}…${n.chaveAcesso.slice(-6)}` : "—";
+        const badge = n.cancelada
+          ? `<span class="badge cancel">Cancelada</span>`
+          : `<span class="badge ok">Autorizada</span>`;
+        const copyBtn = n.chaveAcesso
+          ? `<button class="secondary inline" data-chave="${escapeHtml(n.chaveAcesso)}">Copiar</button>`
+          : "";
+        return `
+          <tr class="${n.cancelada ? "cancelada" : ""}">
+            <td>${escapeHtml(n.nNFSe || "—")}</td>
+            <td>${n.nDPS != null ? escapeHtml(n.nDPS) : "—"}</td>
+            <td>${escapeHtml(n.competencia || "—")}</td>
+            <td class="tomador" title="${escapeHtml(n.tomadorNome || "")}">${escapeHtml(n.tomadorNome || "—")}</td>
+            <td>R$ ${formatBRL(n.valor)}</td>
+            <td>${badge}</td>
+            <td class="chave-cell"><span class="chave" title="${escapeHtml(n.chaveAcesso)}">${escapeHtml(chaveCurta)}</span> ${copyBtn}</td>
+          </tr>
+        `;
+      }).join("");
+
+      wrap.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>NFSe</th>
+              <th>DPS</th>
+              <th>Competência</th>
+              <th>Cliente / Tomador</th>
+              <th>Valor</th>
+              <th>Status</th>
+              <th>Chave</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      `;
+
+      wrap.querySelectorAll("button[data-chave]").forEach(btn => {
+        btn.onclick = async () => {
+          try {
+            await navigator.clipboard.writeText(btn.dataset.chave);
+            showToast("Chave de acesso copiada ✓", "sucesso");
+          } catch {
+            showToast("Não foi possível copiar a chave", "erro");
+          }
+        };
+      });
+    }
+
+    document.getElementById("consultarNotasBtn").onclick = consultarNotas;
+    filtroInput.oninput = () => {
+      if (notasCache.prod === isProd()) renderNotas();
+    };
+
+    function encontrarDuplicataConteudo(notas, { cliente, valor, competencia }) {
+      const nomeEsperado = normalizarTexto(CLIENTE_NOMES[cliente] || cliente);
+      const valorEsperado = Number(valor).toFixed(2);
+      const compEsperada = String(competencia || "").trim();
+
+      return (notas || []).find(n =>
+        !n.cancelada &&
+        normalizarTexto(n.tomadorNome) === nomeEsperado &&
+        Number(n.valor).toFixed(2) === valorEsperado &&
+        String(n.competencia || "").trim() === compEsperada
+      ) || null;
+    }
+
+    async function emitirUma(payload) {
+      try {
+        const res = await fetch("/api/emitir", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        return { httpStatus: res.status, ...(await res.json()) };
+      } catch (e) {
+        return { httpStatus: 0, erro: "Falha de conexao com o servidor: " + e.message };
+      }
+    }
+
+    document.getElementById("verificarDpsBtn").onclick = async () => {
+      const numeroDps = Number(numInput.value);
+      if (!numeroDps || numeroDps <= 0) { saida.textContent = "Informe um Nº DPS válido."; return; }
+      saida.textContent = `Consultando DPS #${numeroDps}...`;
+      try {
+        const res = await fetch(`/api/dps/${numeroDps}?prod=${isProd()}`);
+        const data = await res.json();
+        saida.textContent = JSON.stringify(data, null, 2);
+        if (data.existe) {
+          showToast(`DPS #${numeroDps} já foi emitida (chave ${data.chaveAcesso.slice(0, 12)}…)`, "aviso");
+        } else if (data.erro) {
+          showToast(`Erro ao consultar DPS #${numeroDps}: ${data.erro}`, "erro");
+        } else {
+          showToast(`DPS #${numeroDps} está disponível (HTTP ${data.httpStatus})`, "sucesso");
+        }
+      } catch (e) {
+        saida.textContent = "Falha ao consultar DPS: " + e.message;
+        showToast("Falha de conexão: " + e.message, "erro");
+      }
+    };
+
+    document.getElementById("emitirBtn").onclick = async () => {
+      const valorNum = parseFloat(document.getElementById("valor").value);
+      if (!valorNum || valorNum <= 0) { saida.textContent = "Informe um valor válido."; return; }
+      const cliente = document.getElementById("cliente").value;
+      const valor = valorNum.toFixed(2);
+      const competencia = dataInput.value;
+      const numeroDps = Number(numInput.value);
+      const prod = isProd();
+      const verificar = checkDupInput.checked;
+
+      if (verificar) {
+        const cache = await consultarNotas();
+        if (cache) {
+          const dup = encontrarDuplicataConteudo(cache.notas, { cliente, valor, competencia });
+          if (dup) {
+            const msg = `Já existe uma NFS-e ativa igual!\n\nNFSe: ${dup.nNFSe}\nDPS: ${dup.nDPS}\nCliente: ${dup.tomadorNome}\nValor: R$ ${formatBRL(dup.valor)}\nCompetência: ${dup.competencia}\n\nDeseja emitir mesmo assim?`;
+            if (!confirm(msg)) {
+              saida.textContent = JSON.stringify({ canceladoPeloUsuario: true, duplicadaCom: dup }, null, 2);
+              showToast(`Emissão cancelada: duplicada da NFSe #${dup.nNFSe}`, "aviso");
+              return;
+            }
+          }
+        }
+      }
+
+      saida.textContent = `Enviando DPS #${numeroDps}...`;
+      const r = await emitirUma({ cliente, valor, competencia, numeroDps, prod, verificarDuplicata: verificar });
+      saida.textContent = JSON.stringify(r, null, 2);
+      const err = erroDaResposta(r);
+      if (err) {
+        showToast(`DPS #${numeroDps}: ${err}`, r.duplicada ? "aviso" : "erro");
+      } else {
+        showToast(`DPS #${numeroDps} autorizada ✓`, "sucesso");
+        numInput.value = numeroDps + 1;
+      }
+    };
+
+    document.getElementById("emitirLoteBtn").onclick = async () => {
+      const lines = document.getElementById("batchInput").value.split("\n").map(l => l.trim()).filter(Boolean);
+      if (!lines.length) { saida.textContent = "Cole pelo menos uma linha."; return; }
+      const prod = isProd();
+      const verificar = checkDupInput.checked;
+      let notasExistentes = [];
+
+      if (verificar) {
+        const cache = await consultarNotas();
+        if (!cache) {
+          if (!confirm("Não foi possível consultar as notas já emitidas no ADN.\nDeseja continuar mesmo assim (apenas a verificação por Nº DPS na Sefin será feita)?")) {
+            return;
+          }
+        } else {
+          notasExistentes = cache.notas;
+        }
+      }
+
+      let numeroDps = Number(numInput.value);
+      const log = [];
+      let emitidas = 0;
+      let puladas = 0;
+      let falhas = 0;
+
+      for (const line of lines) {
+        const [cliente, valorRaw, comp] = line.split(",").map(s => s.trim());
+        const valor = parseFloat(valorRaw).toFixed(2);
+        const competencia = comp || dataInput.value;
+
+        if (verificar && notasExistentes.length) {
+          const dup = encontrarDuplicataConteudo(notasExistentes, { cliente, valor, competencia });
+          if (dup) {
+            puladas++;
+            showToast(`Pulada (${cliente} R$ ${valor}): já emitida na NFSe #${dup.nNFSe} (DPS #${dup.nDPS})`, "aviso");
+            log.push({ cliente, valor, competencia, status: "duplicada_pulada", nfseExistente: dup.nNFSe, dpsExistente: dup.nDPS, chaveAcesso: dup.chaveAcesso });
+            continue;
+          }
+        }
+
+        saida.textContent = `Emitindo DPS #${numeroDps} (${cliente} - R$ ${valor})...`;
+        const r = await emitirUma({ cliente, valor, competencia, numeroDps, prod, verificarDuplicata: verificar });
+        const err = erroDaResposta(r);
+        if (err) {
+          if (r.duplicada) {
+            puladas++;
+            showToast(`DPS #${numeroDps} (${cliente}): já emitida`, "aviso");
+            log.push({ dps: numeroDps, cliente, valor, competencia, status: "dps_duplicada", chaveAcesso: r.chaveAcesso, resp: r.erro });
+          } else {
+            falhas++;
+            showToast(`DPS #${numeroDps} (${cliente}): ${err}`, "erro");
+            log.push({ dps: numeroDps, cliente, valor, competencia, status: r.httpStatus, resp: r.data || r.erro });
+          }
+        } else {
+          emitidas++;
+          notasExistentes.push({
+            tomadorNome: CLIENTE_NOMES[cliente] || cliente,
+            valor,
+            competencia,
+            nDPS: numeroDps,
+            cancelada: false
+          });
+          log.push({ dps: numeroDps, cliente, valor, competencia, status: r.httpStatus, resp: r.data || r.erro });
+        }
+        numeroDps++;
+      }
+
+      numInput.value = numeroDps;
+      saida.textContent = JSON.stringify(log, null, 2);
+      const resumoMsg = `${emitidas} autorizada(s), ${puladas} pulada(s), ${falhas} falha(s)`;
+      showToast(resumoMsg, falhas ? "erro" : (puladas && !emitidas ? "aviso" : "sucesso"));
+    };
+  </script>
+</body>
+</html>

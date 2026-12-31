@@ -1,0 +1,13 @@
+{
+  "name": "nfse-web",
+  "version": "1.0.0",
+  "description": "Emissor web local de NFS-e Nacional (exportacao de servicos) com consulta ao ADN, protecao contra duplicatas e cadastro de clientes.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "node-forge": "^1.3.1",
+    "xml-crypto": "^6.0.0"
+  }
+}
