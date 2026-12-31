@@ -429,6 +429,44 @@ http.createServer(async (req, res) => {
     return res.end(fs.readFileSync("./index.html"));
   }
 
+  if (req.method === "GET" && url.pathname === "/api/status") {
+    const pfxExists = fs.existsSync(PFX_PATH);
+    let pfxValido = false;
+    let pfxErro = null;
+    if (pfxExists) {
+      try {
+        loadCertAndKey(fs.readFileSync(PFX_PATH), PFX_PASSWORD);
+        pfxValido = true;
+      } catch (err) {
+        pfxErro = err.message || "Nao foi possivel validar o certificado (confira PFX_PASSWORD).";
+      }
+    }
+    const cnpjConfigurado = /^\d{14}$/.test(CNPJ);
+    let clientesCount = 0;
+    try {
+      clientesCount = Object.keys(loadClientes()).length;
+    } catch {
+      clientesCount = 0;
+    }
+    const problemas = [];
+    if (!cnpjConfigurado) problemas.push("CNPJ nao configurado (defina a variavel CNPJ com 14 digitos).");
+    if (!pfxExists) problemas.push(`Certificado nao encontrado em ${PFX_PATH}.`);
+    else if (!pfxValido) problemas.push(`Certificado nao validado: ${pfxErro}`);
+    if (clientesCount === 0) problemas.push("Nenhum cliente cadastrado.");
+
+    res.writeHead(200, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify({
+      ok: problemas.length === 0,
+      cnpjConfigurado,
+      pfxPath: PFX_PATH,
+      pfxExists,
+      pfxValido,
+      pfxErro,
+      clientesCount,
+      problemas
+    }));
+  }
+
   if (req.method === "GET" && url.pathname === "/api/clientes") {
     try {
       res.writeHead(200, { "Content-Type": "application/json" });

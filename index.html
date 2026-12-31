@@ -67,6 +67,12 @@
       .row { flex-direction: column; align-items: stretch; }
       .client-item { flex-direction: column; align-items: flex-start; }
     }
+    .status-banner { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 0.84rem; line-height: 1.4; }
+    .status-banner.ok { background: rgba(20, 83, 45, 0.45); border: 1px solid #22c55e; color: #bbf7d0; }
+    .status-banner.warn { background: rgba(120, 53, 15, 0.45); border: 1px solid #f59e0b; color: #fde68a; }
+    .status-banner ul { margin: 4px 0 0 18px; padding: 0; }
+    .status-banner strong { display: block; }
+    .status-banner button.inline { flex-shrink: 0; align-self: center; background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255,255,255,0.2); }
     #toasts { position: fixed; bottom: 16px; right: 16px; display: flex; flex-direction: column-reverse; gap: 8px; z-index: 1000; max-width: min(90vw, 380px); }
     .toast { padding: 12px 14px; border-radius: 8px; font-size: 0.85rem; color: #fff; box-shadow: 0 6px 20px rgba(0,0,0,0.5); opacity: 0; transform: translateY(10px); transition: opacity .3s, transform .3s; word-break: break-word; }
     .toast.show { opacity: 1; transform: translateY(0); }
@@ -78,6 +84,8 @@
 <body>
   <div class="card">
     <h1>Emissor NFS-e (Exportação)</h1>
+
+    <div id="statusBanner" class="status-banner hidden"></div>
 
     <div class="tabs">
       <button class="tab" id="tabSingle">Individual</button>
@@ -439,7 +447,41 @@
       }
     };
 
+    async function verificarStatus() {
+      const banner = document.getElementById("statusBanner");
+      if (!banner) return;
+      try {
+        const res = await fetch("/api/status");
+        const s = await res.json();
+        banner.classList.remove("hidden", "ok", "warn");
+        if (s.ok) {
+          banner.classList.add("ok");
+          banner.innerHTML = `
+            <div><strong>Ambiente validado</strong> Certificado A1 carregado (${escapeHtml(s.pfxPath)}) e ${s.clientesCount} cliente(s) cadastrado(s).</div>
+            <button class="secondary inline" id="revalidarStatusBtn">Revalidar</button>
+          `;
+        } else {
+          banner.classList.add("warn");
+          const itens = (s.problemas || ["Dados ainda não validados."]).map(p => `<li>${escapeHtml(p)}</li>`).join("");
+          banner.innerHTML = `
+            <div><strong>Configuração pendente / dados não validados</strong><ul>${itens}</ul></div>
+            <button class="secondary inline" id="revalidarStatusBtn">Revalidar</button>
+          `;
+        }
+      } catch (e) {
+        banner.classList.remove("hidden", "ok");
+        banner.classList.add("warn");
+        banner.innerHTML = `
+          <div><strong>Não foi possível verificar o status do servidor</strong> ${escapeHtml(e.message)}</div>
+          <button class="secondary inline" id="revalidarStatusBtn">Revalidar</button>
+        `;
+      }
+      const btn = document.getElementById("revalidarStatusBtn");
+      if (btn) btn.onclick = verificarStatus;
+    }
+
     carregarClientes();
+    verificarStatus();
 
     function setActiveTab(tabId, paneId) {
       for (const id of ["tabSingle", "tabBatch", "tabNotas", "tabClientes"]) {
