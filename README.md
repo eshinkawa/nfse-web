@@ -2,6 +2,19 @@
 
 Interface web local em Node.js para emissão de **NFS-e Nacional** (exportação de serviços) diretamente via mTLS com certificado digital A1 (`.pfx`), sem dependências de banco de dados ou frameworks.
 
+## Capturas de tela
+
+*(Dados e CNPJ fictícios usados nas demonstrações abaixo.)*
+
+### Notas emitidas (consulta ADN)
+![Notas emitidas](docs/emitidas.png)
+
+### Emissão em lote
+![Emissão em lote](docs/lote.png)
+
+### Gerenciamento de clientes
+![Cadastro de clientes](docs/clientes.png)
+
 ## Funcionalidades
 
 - **Emissão individual e em lote** (homologação e produção).
