@@ -5,8 +5,9 @@
 *.key
 *.crt
 
-# Dados locais e segredos
+# Dados locais, cache e segredos
 clientes.json
+cache-notas-*.json
 .env
 .env.*
 !.env.example

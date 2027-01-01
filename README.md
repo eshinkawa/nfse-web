@@ -1,6 +1,6 @@
 # Emissor NFS-e Web (Exportação)
 
-Interface web local em Node.js para emissão de **NFS-e Nacional** (exportação de serviços) diretamente via mTLS com certificado digital A1 (`.pfx`), sem dependências de banco de dados ou frameworks.
+Interface web local em Node.js modular (zero build step, apenas 2 dependências) para emissão de **NFS-e Nacional** (exportação de serviços) diretamente via mTLS com certificado digital A1 (`.pfx`).
 
 ## Capturas de tela
 
@@ -18,12 +18,38 @@ Interface web local em Node.js para emissão de **NFS-e Nacional** (exportação
 ## Funcionalidades
 
 - **Emissão individual e em lote** (homologação e produção).
-- **Consulta de notas emitidas no ADN** (`GET /contribuintes/DFe/{NSU}` com paginação por NSU, detecção de eventos de cancelamento, filtro e botão para copiar chave de acesso).
-- **Proteção contra duplicatas em 2 camadas**:
-  1. **Por Nº DPS** na Sefin (`GET /SefinNacional/dps/{id}`) antes de enviar cada nota (retorna HTTP `409`).
-  2. **Por conteúdo** (cliente + valor + competência) comparando contra notas ativas já emitidas no ADN (pula duplicatas no lote e pede confirmação no modo individual).
-- **Cadastro de clientes (CRUD)** salvo localmente em `clientes.json` (adicionar, editar e excluir pela interface).
-- **Suporte aos leiautes 1.00 (produção) e 1.02 (homologação / NT 009)**.
+- **Cotação USD → BRL automática (PTAX do Banco Central)** no modo individual e no lote (`cliente, USD 1500.00, 2026-12-31`).
+- **Consulta de notas emitidas no ADN** com **cache incremental local** (`cache-notas-*.json`, buscando apenas novos NSUs nas próximas consultas) + opção de **Sync completo**.
+- **Próximo DPS pela série atual (`SERIE`)**, ignorando sequências antigas/canceladas de outras séries.
+- **Filtro por texto e intervalo de datas (competência)** + **paginação** (`10`, `25`, `50`, `100` por página) + **soma de todas as notas ativas** de todas as páginas.
+- **DANFSe (impressão / PDF) e download de XML oficial** por nota (obtidos diretamente da Sefin, já que `adn.nfse.gov.br/danfse` foi desativado na NT 008).
+- **Exportação para o contador:** **Exportar CSV** (UTF-8 com BOM) e **Baixar XMLs (ZIP)** (gerado em Node puro, zero dependências extras).
+- **Resumo por mês e por cliente** (aba **Resumo**, considerando apenas notas autorizadas).
+- **Cancelamento de NFS-e pela interface** (evento `e101101` assinado, motivo, justificativa ≥ 15 caracteres e dupla confirmação).
+- **Proteção contra duplicatas em 2 camadas** (por Nº DPS na Sefin + por cliente/valor/competência no ADN).
+- **Cadastro de clientes (CRUD)** salvo localmente em `clientes.json`.
+- **Carregamento automático de `.env`** (zero dependências) + **banner de validação** do certificado `.pfx` e configuração.
+
+## Estrutura do projeto
+
+```text
+server.mjs          # Roteador HTTP local
+src/
+  config.mjs        # Leitor de .env e constantes
+  cert.mjs          # Leitura do .pfx e assinatura XMLDSIG
+  xml.mjs           # Utilitarios XML, gzip/base64 e formatadores
+  clientes.mjs      # CRUD e validacao de clientes.json
+  dps.mjs           # Builders XML de DPS e evento de cancelamento (e101101)
+  sefin.mjs         # Cliente mTLS para Sefin Nacional
+  adn.mjs           # Sync ADN com cache incremental e resumos
+  danfse.mjs        # Parser completo e renderizacao A4 do DANFSe
+  ptax.mjs          # Cotacao USD/BRL oficial (API Olinda / Banco Central)
+  export.mjs        # Geracao de CSV e ZIP puro em Node.js
+public/
+  index.html        # Interface web
+  styles.css        # Tema escuro responsivo
+  app.js            # Logica client-side
+```
 
 ## Pré-requisitos
 
@@ -38,35 +64,23 @@ Interface web local em Node.js para emissão de **NFS-e Nacional** (exportação
    npm install
    ```
 
-2. Coloque seu certificado digital na raiz do projeto (ex.: `./cert.pfx`) e configure as variáveis de ambiente (veja `.env.example`):
+2. Copie `.env.example` para `.env` e preencha seus dados:
    ```bash
-   CNPJ="00000000000000" \
-   C_LOC_EMI="3550308" \
-   PFX_PASSWORD="sua-senha" \
+   cp .env.example .env
+   ```
+
+3. Coloque seu certificado digital na raiz do projeto (ex.: `./cert.pfx`) e execute:
+   ```bash
    npm start
    ```
 
-3. Acesse `http://localhost:3000`.
+4. Acesse `http://localhost:3000`.
 
 Na primeira execução, o servidor cria `clientes.json` automaticamente a partir de `clientes.example.json`. Edite ou adicione seus clientes pela aba **Clientes**.
 
 ## Segurança
 
-> **Nunca** versione seu certificado (`*.pfx`, `*.p12`, `*.pem`, `*.key`), senhas ou o arquivo `clientes.json`. Todos já estão listados no `.gitignore`.
-
-## Variáveis de ambiente
-
-| Variável | Padrão | Descrição |
-| --- | --- | --- |
-| `CNPJ` | — (obrigatório) | CNPJ do prestador (14 dígitos, apenas números) |
-| `C_LOC_EMI` | `3550308` | Código IBGE do município emissor (ex.: São Paulo = `3550308`) |
-| `SERIE` | `00001` | Série da DPS |
-| `PFX_PATH` | `./cert.pfx` | Caminho para o certificado digital A1 |
-| `PFX_PASSWORD` | `""` | Senha do certificado digital |
-| `C_TRIB_NAC` | `010701` | Código de tributação nacional |
-| `C_NBS` | `115013000` | Código NBS |
-| `P_TOT_TRIB_SN` | `3.05` | Percentual aproximado de tributos (Simples Nacional) |
-| `PORT` | `3000` | Porta HTTP local |
+> **Nunca** versione seu certificado (`*.pfx`, `*.p12`, `*.pem`, `*.key`), `.env`, `clientes.json` ou `cache-notas-*.json`. Todos já estão listados no `.gitignore`.
 
 ## Licença
 

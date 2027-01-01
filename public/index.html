@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Emissor NFS-e (Exportação)</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="card">
+    <h1>Emissor NFS-e (Exportação)</h1>
+
+    <div id="statusBanner" class="status-banner hidden"></div>
+
+    <div class="tabs">
+      <button class="tab" id="tabSingle">Individual</button>
+      <button class="tab active" id="tabBatch">Lote</button>
+      <button class="tab" id="tabNotas">Emitidas</button>
+      <button class="tab" id="tabResumo">Resumo</button>
+      <button class="tab" id="tabClientes">Clientes</button>
+    </div>
+
+    <div class="row">
+      <div>
+        <label for="numeroDps">Nº DPS Inicial</label>
+        <input id="numeroDps" type="number" value="1" />
+      </div>
+      <div>
+        <label for="ambiente">Ambiente</label>
+        <select id="ambiente">
+          <option value="homolog">Homologação (Teste)</option>
+          <option value="prod">Produção (Real)</option>
+        </select>
+      </div>
+    </div>
+
+    <label class="check-row" for="checkDup">
+      <input id="checkDup" type="checkbox" checked />
+      Verificar notas já emitidas (ADN + Sefin) antes de emitir para evitar duplicatas
+    </label>
+
+    <div id="paneSingle" class="hidden">
+      <label for="cliente">Cliente</label>
+      <select id="cliente"></select>
+      <div class="row">
+        <div>
+          <label for="valor">Valor (R$)</label>
+          <input id="valor" type="number" step="0.01" placeholder="1000.00" />
+        </div>
+        <div>
+          <label for="data">Competência</label>
+          <input id="data" type="date" />
+        </div>
+      </div>
+
+      <div class="ptax-box">
+        <div class="row">
+          <div>
+            <label for="valorUsd" style="margin-top:0;">Converter de USD (PTAX Banco Central)</label>
+            <input id="valorUsd" type="number" step="0.01" placeholder="Ex: 1500.00" />
+          </div>
+          <div style="flex:0.8;">
+            <button class="secondary" id="converterPtaxBtn" style="margin-top:0;">Buscar PTAX e converter</button>
+          </div>
+        </div>
+        <div class="info" id="ptaxInfo">Usa a cotação oficial de venda PTAX da data de competência (ou último dia útil anterior).</div>
+      </div>
+
+      <div class="row" style="margin-top: 18px;">
+        <div><button class="secondary" id="verificarDpsBtn">Verificar Nº DPS</button></div>
+        <div style="flex: 2;"><button class="primary" id="emitirBtn" style="margin-top: 0;">Emitir NFS-e</button></div>
+      </div>
+    </div>
+
+    <div id="paneBatch">
+      <label for="batchInput">Uma nota por linha: cliente, valor (ou USD valor), data (YYYY-MM-DD)</label>
+      <textarea id="batchInput" placeholder="acme, 5000.00, 2026-12-31&#10;globex, USD 1200.00, 2026-12-31"></textarea>
+      <div class="info" id="clientesValidosInfo">Clientes válidos: carregando... O Nº DPS incrementa apenas nas notas enviadas.</div>
+      <button class="primary" id="emitirLoteBtn">Emitir Lote</button>
+    </div>
+
+    <div id="paneNotas" class="hidden">
+      <div class="row" style="margin-top: 12px;">
+        <div style="flex: 2;">
+          <label for="filtroNotas" style="margin-top: 0;">Filtrar (cliente, competência, DPS, valor)</label>
+          <input id="filtroNotas" type="text" placeholder="Ex: Acme, 2026-12, 5000" />
+        </div>
+        <div>
+          <button class="primary" id="consultarNotasBtn" style="margin-top: 0;">Consultar emitidas</button>
+        </div>
+      </div>
+      <div class="row" style="margin-top: 8px;">
+        <div>
+          <label for="filtroDataIni" style="margin-top: 0;">Data inicial (competência)</label>
+          <input id="filtroDataIni" type="date" />
+        </div>
+        <div>
+          <label for="filtroDataFim" style="margin-top: 0;">Data final (competência)</label>
+          <input id="filtroDataFim" type="date" />
+        </div>
+        <div style="flex: 0.7;">
+          <button class="secondary" id="limparFiltrosBtn" style="margin-top: 0;">Limpar filtros</button>
+        </div>
+      </div>
+
+      <div class="toolbar-row">
+        <span class="cache-pill" id="cacheStatusInfo">Cache local ainda não sincronizado.</span>
+        <div class="toolbar-actions">
+          <button class="secondary inline" id="syncCompletoBtn" title="Rebusca todas as páginas desde o NSU 0">Sync completo</button>
+          <button class="secondary inline" id="exportCsvBtn">Exportar CSV</button>
+          <button class="secondary inline" id="exportZipBtn">Baixar XMLs (ZIP)</button>
+        </div>
+      </div>
+
+      <div id="notasResumo" class="summary hidden"></div>
+
+      <div class="table-wrap" id="notasTabelaWrap">
+        <div class="empty">Clique em "Consultar emitidas" para buscar as NFS-e no ADN.</div>
+      </div>
+
+      <div id="notasPaginacao" class="pagination hidden"></div>
+    </div>
+
+    <div id="paneResumo" class="hidden">
+      <div class="toolbar-row">
+        <span class="info" style="margin:0;">Agrupado apenas com notas <b>autorizadas</b> (canceladas ficam de fora).</span>
+        <button class="secondary inline" id="atualizarResumoBtn">Atualizar do ADN</button>
+      </div>
+      <div id="resumoConteudo">
+        <div class="table-wrap"><div class="empty">Consulte as notas emitidas primeiro para gerar o resumo por mês e por cliente.</div></div>
+      </div>
+    </div>
+
+    <div id="paneClientes" class="hidden">
+      <div class="table-wrap" id="clientesListaWrap" style="margin-top: 14px;">
+        <div class="empty">Carregando clientes...</div>
+      </div>
+
+      <div class="form-section">
+        <h2 id="clienteFormTitle">Adicionar cliente</h2>
+        <div class="row">
+          <div>
+            <label for="cliId">ID (usado no lote)</label>
+            <input id="cliId" type="text" placeholder="ex: acme" />
+          </div>
+          <div style="flex: 2;">
+            <label for="cliNome">Nome / Razão Social</label>
+            <input id="cliNome" type="text" placeholder="ex: Acme Corp." />
+          </div>
+        </div>
+        <div class="row">
+          <div style="flex: 2;">
+            <label for="cliLgr">Logradouro</label>
+            <input id="cliLgr" type="text" placeholder="ex: Main Street" />
+          </div>
+          <div>
+            <label for="cliNro">Número</label>
+            <input id="cliNro" type="text" placeholder="ex: 100" />
+          </div>
+          <div>
+            <label for="cliCpl">Complemento</label>
+            <input id="cliCpl" type="text" placeholder="Suite 200" />
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label for="cliBairro">Bairro</label>
+            <input id="cliBairro" type="text" placeholder="Downtown ou N/A" />
+          </div>
+          <div>
+            <label for="cliCep">Código Postal / ZIP</label>
+            <input id="cliCep" type="text" placeholder="94301" />
+          </div>
+          <div>
+            <label for="cliCidade">Cidade</label>
+            <input id="cliCidade" type="text" placeholder="Palo Alto" />
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label for="cliEstado">Estado / Província</label>
+            <input id="cliEstado" type="text" placeholder="CA" />
+          </div>
+          <div>
+            <label for="cliPais">País (ISO 2)</label>
+            <input id="cliPais" type="text" maxlength="2" value="US" placeholder="US" />
+          </div>
+        </div>
+        <label for="cliDesc">Descrição do Serviço</label>
+        <textarea id="cliDesc" style="min-height: 76px; font-family: system-ui, sans-serif;" placeholder="Prestacao de servicos tecnicos em informatica para o exterior..."></textarea>
+        <div class="row" style="margin-top: 14px;">
+          <div><button class="secondary hidden" id="cliCancelarBtn">Cancelar edição</button></div>
+          <div style="flex: 2;"><button class="primary" id="cliSalvarBtn" style="margin-top: 0;">Salvar cliente</button></div>
+        </div>
+      </div>
+    </div>
+
+    <pre id="saida">Pronto para emitir.</pre>
+  </div>
+
+  <div id="cancelModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <h2>Cancelar NFS-e</h2>
+      <p id="cancelModalDesc"></p>
+      <label for="cancelMotivoCod">Motivo do cancelamento</label>
+      <select id="cancelMotivoCod">
+        <option value="1">1 — Erro na emissão</option>
+        <option value="2">2 — Serviço não prestado</option>
+        <option value="9">9 — Outros</option>
+      </select>
+      <label for="cancelMotivoTxt">Justificativa (mínimo 15 caracteres)</label>
+      <textarea id="cancelMotivoTxt" style="min-height: 84px; font-family: system-ui, sans-serif;" placeholder="Descreva o motivo do cancelamento (ex: Nota emitida com valor incorreto)."></textarea>
+      <div class="row" style="margin-top: 16px;">
+        <div><button class="secondary" id="cancelFecharBtn">Voltar</button></div>
+        <div><button class="danger" id="cancelConfirmarBtn">Confirmar cancelamento</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toasts"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
