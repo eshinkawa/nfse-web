@@ -8,7 +8,7 @@
     :root { color-scheme: dark; }
     * { box-sizing: border-box; font-family: system-ui, sans-serif; }
     body { background: #0f172a; color: #f8fafc; display: flex; justify-content: center; padding: 32px 16px; margin: 0; }
-    .card { background: #1e293b; padding: 28px; border-radius: 12px; width: 100%; max-width: 960px; box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
+    .card { background: #1e293b; padding: 28px; border-radius: 12px; width: 100%; max-width: 1080px; box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
     h1 { font-size: 1.25rem; margin: 0 0 16px; }
     .tabs { display: flex; gap: 8px; margin-bottom: 18px; }
     .tab { flex: 1; padding: 10px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #cbd5e1; cursor: pointer; font-weight: 600; transition: background .15s, border-color .15s; }
@@ -45,7 +45,9 @@
     table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
     th, td { padding: 9px 10px; text-align: left; border-bottom: 1px solid #1e293b; white-space: nowrap; vertical-align: middle; }
     td.tomador { max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
-    td.chave-cell { display: flex; align-items: center; gap: 8px; }
+    td.chave-cell { display: flex; align-items: center; gap: 6px; }
+    a.btn-inline { display: inline-flex; align-items: center; padding: 5px 10px; border-radius: 8px; font-size: 0.78rem; font-weight: 600; line-height: 1.2; text-decoration: none; background: #334155; color: #f8fafc; }
+    a.btn-inline.accent { background: #14532d; color: #86efac; }
     th { background: #020617; color: #94a3b8; font-weight: 600; position: sticky; top: 0; }
     tr:last-child td { border-bottom: none; }
     tr.cancelada td { opacity: 0.55; text-decoration: line-through; }
@@ -626,6 +628,12 @@
         const copyBtn = n.chaveAcesso
           ? `<button class="secondary inline" data-chave="${escapeHtml(n.chaveAcesso)}">Copiar</button>`
           : "";
+        const danfseBtn = n.chaveAcesso
+          ? `<a class="btn-inline accent" href="/api/danfse/${encodeURIComponent(n.chaveAcesso)}?prod=${isProd()}" target="_blank" rel="noopener">DANFSe</a>`
+          : "";
+        const xmlBtn = n.chaveAcesso
+          ? `<a class="btn-inline" href="/api/xml/${encodeURIComponent(n.chaveAcesso)}?prod=${isProd()}" title="Baixar XML oficial">XML</a>`
+          : "";
         return `
           <tr class="${n.cancelada ? "cancelada" : ""}">
             <td>${escapeHtml(n.nNFSe || "—")}</td>
@@ -634,7 +642,7 @@
             <td class="tomador" title="${escapeHtml(n.tomadorNome || "")}">${escapeHtml(n.tomadorNome || "—")}</td>
             <td>R$ ${formatBRL(n.valor)}</td>
             <td>${badge}</td>
-            <td class="chave-cell"><span class="chave" title="${escapeHtml(n.chaveAcesso)}">${escapeHtml(chaveCurta)}</span> ${copyBtn}</td>
+            <td class="chave-cell"><span class="chave" title="${escapeHtml(n.chaveAcesso)}">${escapeHtml(chaveCurta)}</span> ${copyBtn}${danfseBtn}${xmlBtn}</td>
           </tr>
         `;
       }).join("");
@@ -649,7 +657,7 @@
               <th>Cliente / Tomador</th>
               <th>Valor</th>
               <th>Status</th>
-              <th>Chave</th>
+              <th>Chave / Ações</th>
             </tr>
           </thead>
           <tbody>${rows}</tbody>
