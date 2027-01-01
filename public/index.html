@@ -73,9 +73,27 @@
     </div>
 
     <div id="paneBatch">
-      <label for="batchInput">Uma nota por linha: cliente, valor (ou USD valor), data (YYYY-MM-DD)</label>
-      <textarea id="batchInput" placeholder="acme, 5000.00, 2026-12-31&#10;globex, USD 1200.00, 2026-12-31"></textarea>
-      <div class="info" id="clientesValidosInfo">Clientes válidos: carregando... O Nº DPS incrementa apenas nas notas enviadas.</div>
+      <div class="batch-header">
+        <span>Cliente</span>
+        <span>Moeda</span>
+        <span>Valor</span>
+        <span>Competência</span>
+        <span></span>
+      </div>
+      <div id="batchRows" class="batch-list"></div>
+
+      <div class="batch-toolbar">
+        <button class="secondary inline" id="addBatchRowBtn">+ Adicionar nota</button>
+        <button class="secondary inline" id="toggleBatchPasteBtn">Colar texto (CSV)</button>
+      </div>
+
+      <div id="batchPasteBox" class="batch-paste hidden">
+        <label for="batchPasteInput" style="margin-top:0;">Cole linhas no formato: cliente, valor (ou USD valor), data (YYYY-MM-DD)</label>
+        <textarea id="batchPasteInput" placeholder="acme, 5000.00, 2026-12-31&#10;globex, USD 1200.00, 2026-12-31"></textarea>
+        <button class="secondary inline" id="importBatchPasteBtn" style="margin-top:8px;">Importar para as linhas</button>
+      </div>
+
+      <div class="info" id="clientesValidosInfo">Clientes válidos: carregando... O Nº DPS incrementa só nas enviadas.</div>
       <button class="primary" id="emitirLoteBtn">Emitir Lote</button>
     </div>
 

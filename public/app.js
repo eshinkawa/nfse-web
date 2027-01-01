@@ -135,10 +135,85 @@ function aplicarClientes(data) {
   const info = document.getElementById("clientesValidosInfo");
   if (info) {
     const ids = entries.map(([id]) => `<b>${escapeHtml(id)}</b>`).join(", ");
-    info.innerHTML = `Clientes válidos: ${ids || "<i>nenhum</i>"}. Aceita <code>USD 1500.00</code> para converter via PTAX. O Nº DPS incrementa só nas enviadas.`;
+    info.innerHTML = `Clientes válidos (para importação CSV): ${ids || "<i>nenhum</i>"}. Use <b>USD</b> para converter via PTAX. O Nº DPS incrementa só nas enviadas.`;
   }
+  atualizarSelectsLote();
   renderClientes();
 }
+
+function buildClienteOptionsHtml(selectedId) {
+  const entries = Object.entries(clientesMap);
+  return entries.map(([id, c]) => {
+    const loc = [c.xCidade, c.xEstProvReg, c.cPais && c.cPais !== "US" ? c.cPais : ""].filter(Boolean).join(", ");
+    const selAttr = id === selectedId ? " selected" : "";
+    return `<option value="${escapeHtml(id)}"${selAttr}>${escapeHtml(c.xNome)}${loc ? ` (${escapeHtml(loc)})` : ""}</option>`;
+  }).join("");
+}
+
+function addBatchRow({ cliente = "", moeda = "BRL", valor = "", competencia = "" } = {}) {
+  const cont = document.getElementById("batchRows");
+  if (!cont) return;
+  const row = document.createElement("div");
+  row.className = "batch-row";
+  const compVal = competencia || dataInput.value;
+  row.innerHTML = `
+    <select class="batch-cliente" title="Cliente">${buildClienteOptionsHtml(cliente)}</select>
+    <select class="batch-moeda" title="Moeda">
+      <option value="BRL"${moeda === "BRL" ? " selected" : ""}>R$</option>
+      <option value="USD"${moeda === "USD" ? " selected" : ""}>USD</option>
+    </select>
+    <input class="batch-valor" type="number" step="0.01" placeholder="0.00" value="${escapeHtml(valor)}" />
+    <input class="batch-data" type="date" value="${escapeHtml(compVal)}" />
+    <button class="btn-remove" type="button" title="Remover linha">×</button>
+  `;
+  row.querySelector(".btn-remove").onclick = () => {
+    row.remove();
+    if (!cont.children.length) addBatchRow();
+  };
+  cont.appendChild(row);
+}
+
+function atualizarSelectsLote() {
+  const cont = document.getElementById("batchRows");
+  if (!cont) return;
+  if (!cont.children.length) {
+    addBatchRow();
+    return;
+  }
+  cont.querySelectorAll("select.batch-cliente").forEach(sel => {
+    const prev = sel.value;
+    sel.innerHTML = buildClienteOptionsHtml(clientesMap[prev] ? prev : "");
+  });
+}
+
+document.getElementById("addBatchRowBtn").onclick = () => addBatchRow();
+document.getElementById("toggleBatchPasteBtn").onclick = () => {
+  document.getElementById("batchPasteBox").classList.toggle("hidden");
+};
+document.getElementById("importBatchPasteBtn").onclick = () => {
+  const raw = document.getElementById("batchPasteInput").value;
+  const lines = raw.split("\n").map(l => l.trim()).filter(Boolean);
+  if (!lines.length) { showToast("Cole pelo menos uma linha.", "aviso"); return; }
+  const cont = document.getElementById("batchRows");
+  const isFirstEmpty = cont.children.length === 1 && !cont.querySelector(".batch-valor")?.value;
+  if (isFirstEmpty) cont.innerHTML = "";
+  let importadas = 0;
+  for (const line of lines) {
+    const [cliRaw, valorRaw, comp] = line.split(",").map(s => s.trim());
+    const isUsd = /^USD\s+/i.test(valorRaw || "");
+    const valorNum = parseFloat(String(valorRaw || "").replace(/^USD\s+/i, ""));
+    addBatchRow({
+      cliente: clientesMap[cliRaw] ? cliRaw : "",
+      moeda: isUsd ? "USD" : "BRL",
+      valor: Number.isFinite(valorNum) ? valorNum.toFixed(2) : "",
+      competencia: comp || dataInput.value
+    });
+    importadas++;
+  }
+  document.getElementById("batchPasteInput").value = "";
+  document.getElementById("batchPasteBox").classList.add("hidden");
+  showToast(`${importadas} linha(s) importada(s) ✓`, "sucesso");
+};
 
 function carregarClientes() {
   return fetch("/api/clientes")
@@ -804,8 +879,15 @@ document.getElementById("emitirBtn").onclick = async () => {
 };
 
 document.getElementById("emitirLoteBtn").onclick = async () => {
-  const lines = document.getElementById("batchInput").value.split("\n").map(l => l.trim()).filter(Boolean);
-  if (!lines.length) { saida.textContent = "Cole pelo menos uma linha."; return; }
+  const rows = Array.from(document.querySelectorAll("#batchRows .batch-row"));
+  const items = rows.map(row => ({
+    cliente: row.querySelector(".batch-cliente").value,
+    moeda: row.querySelector(".batch-moeda").value,
+    valorRaw: row.querySelector(".batch-valor").value.trim(),
+    competencia: row.querySelector(".batch-data").value || dataInput.value
+  })).filter(it => it.valorRaw !== "" && parseFloat(it.valorRaw) > 0);
+
+  if (!items.length) { saida.textContent = "Preencha pelo menos uma nota com valor maior que zero."; return; }
   const prod = isProd();
   const verificar = checkDupInput.checked;
   let notasExistentes = [];
@@ -828,13 +910,12 @@ document.getElementById("emitirLoteBtn").onclick = async () => {
   let puladas = 0;
   let falhas = 0;
 
-  for (const line of lines) {
-    const [cliente, valorRaw, comp] = line.split(",").map(s => s.trim());
-    const competencia = comp || dataInput.value;
+  for (const item of items) {
+    const { cliente, moeda, valorRaw, competencia } = item;
     let valor;
 
-    if (/^USD\s+/i.test(valorRaw || "")) {
-      const usd = parseFloat(valorRaw.replace(/^USD\s+/i, ""));
+    if (moeda === "USD") {
+      const usd = parseFloat(valorRaw);
       try {
         if (!ptaxCache[competencia]) {
           ptaxCache[competencia] = await buscarPtax(competencia);
@@ -843,7 +924,7 @@ document.getElementById("emitirLoteBtn").onclick = async () => {
       } catch (e) {
         falhas++;
         showToast(`PTAX (${cliente}): ${e.message}`, "erro");
-        log.push({ cliente, valorRaw, competencia, status: "ptax_erro", erro: e.message });
+        log.push({ cliente, moeda, valorRaw, competencia, status: "ptax_erro", erro: e.message });
         continue;
       }
     } else {

@@ -45,6 +45,20 @@ pre { background: #020617; padding: 12px; border-radius: 8px; font-size: 0.8rem;
 .status-banner strong { display: block; }
 .status-banner button.inline { flex-shrink: 0; align-self: center; background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255,255,255,0.2); }
 
+.batch-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.batch-row { display: grid; grid-template-columns: 2fr 92px 1.1fr 1.1fr auto; gap: 8px; align-items: center; }
+.batch-row select, .batch-row input { min-height: 40px; padding: 8px 10px; font-size: 0.88rem; }
+.batch-row select { padding-right: 32px; background-position: right 8px center; background-size: 14px; }
+.batch-row button.btn-remove { width: auto; min-height: 40px; padding: 0 12px; background: #1e293b; color: #fca5a5; border: 1px solid #475569; font-weight: 700; cursor: pointer; }
+.batch-row button.btn-remove:hover { background: #450a0a; border-color: #991b1b; }
+.batch-header { display: grid; grid-template-columns: 2fr 92px 1.1fr 1.1fr 40px; gap: 8px; font-size: 0.76rem; color: #94a3b8; margin-top: 12px; padding: 0 2px; }
+.batch-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
+.batch-paste { margin-top: 10px; padding: 12px; border: 1px dashed #475569; border-radius: 8px; background: #0f172a; }
+.batch-paste textarea { min-height: 110px; margin-top: 6px; }
+@media (max-width: 640px) {
+  .batch-header { display: none; }
+  .batch-row { grid-template-columns: 1fr; padding: 10px; border: 1px solid #334155; border-radius: 8px; background: #0f172a; }
+}
 .ptax-box { margin-top: 12px; padding: 12px; border: 1px solid #334155; border-radius: 8px; background: #0f172a; }
 .ptax-box .info { margin-top: 6px; }
 
